@@ -109,6 +109,11 @@ def load_model(selection=None):
     from tools.merit_factorized_attention import enable_factorized_mer
     selection=selection or models()[0]
     checkpoint=ROOT/selection['checkpoint']
+    if not checkpoint.is_file():
+        raise FileNotFoundError(
+            f'Missing epoch-{selection["epoch"]} checkpoint: {checkpoint}. '
+            'Restore the registered checkpoint, then retry prediction.'
+        )
     if not torch.cuda.is_available():raise RuntimeError('Demo inference needs the local NVIDIA GPU. The CT viewer still works without inference.')
     h=hashlib.sha256()
     with checkpoint.open('rb') as f:

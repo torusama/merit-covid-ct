@@ -543,6 +543,12 @@ and open `http://127.0.0.1:8501`. Install the optional UI dependency with
 The actual completed `last.pt` must remain at the downloaded epoch-0 output path.
 Its SHA-256 is checked before loading; no model is initialized from random weights.
 
+Prediction failures show the actual exception and are written to the server log.
+Failed predictions are not cached: after restoring the registered checkpoint,
+use **Retry prediction** or refresh the page. A slice with zero predicted lesion
+pixels and displayed metrics is a valid model output, unlike a prediction error.
+The local train-branch checkout may use port 8502 when 8501 is already occupied.
+
 The interface lists all 32 validation cases and their previously recorded full
 volume Dice. It starts at A-0319 as an explicitly identified high-Dice example;
 the validation mean 0.2821 and remaining quality limits are shown in the UI.

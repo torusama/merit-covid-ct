@@ -1,6 +1,7 @@
 """Interactive CT segmentation demo for the MERIT research model."""
 from pathlib import Path
 import sys, json
+import logging
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'src')]
@@ -32,11 +33,10 @@ def cached_predict(model_id, case_id, ct_path, master_idx):
     cache = demo.cache_file(case_id, master_idx, sel)
     if cache.exists():
         return np.load(cache)
-    try:
-        model, preprocess = model_resource(model_id)
-        return demo.predict(model, preprocess, case_id, ct_path, master_idx, sel)
-    except Exception:
-        return None
+    # Let failures propagate: caching None would hide a restored checkpoint on
+    # later reruns. Streamlit caches only successful prediction results here.
+    model, preprocess = model_resource(model_id)
+    return demo.predict(model, preprocess, case_id, ct_path, master_idx, sel)
 
 
 @st.cache_data(show_spinner=False)
@@ -154,7 +154,16 @@ with tab_viewer:
     st.caption(f'Slice {master + 1} / {num_slices}')
 
     # Auto-predict
-    probability = cached_predict(selection['id'], selected, str(info['ct']), master)
+    prediction_error = None
+    try:
+        probability = cached_predict(selection['id'], selected, str(info['ct']), master)
+    except Exception as error:
+        probability = None
+        prediction_error = f'{type(error).__name__}: {error}'
+        logging.getLogger(__name__).exception(
+            'Demo prediction failed for model=%s case=%s slice=%s',
+            selection['id'], selected, master,
+        )
 
     # Three columns
     left, middle, right = st.columns(3)
@@ -185,7 +194,8 @@ with tab_viewer:
             )
         else:
             st.image(demo.render(ct[master], low=low, high=high), use_container_width=True)
-            st.caption('Prediction unavailable (no GPU or model error).')
+            st.error(f'Prediction failed: {prediction_error}')
+            st.button('Retry prediction', key='retry_prediction')
 
     if probability is not None:
         prediction = probability >= threshold
